@@ -33,8 +33,10 @@ import           System.FilePath        ((</>), (<.>))
 import           System.Directory       (removePathForcibly)
 
 import           Curry.Base.Message     (Message, message, ppMessages, ppError)
-import           Curry.Base.Monad       (CYIO, runCYIO)
+import           Curry.Base.Monad       (CYIO, runCYIO, runCYM)
 import           Curry.Base.Pretty      (text, render)
+import           Curry.Syntax.Lexer     (Token (..), Category (..), Attributes (..)
+                                        , lexSource)
 
 import qualified Curry.Frontend.CompilerOpts as CO ( Options (..), WarnOpts (..)
                                                    , WarnFlag (..), Verbosity (VerbQuiet)
@@ -47,7 +49,34 @@ tests = do
   removePathForcibly "test/fail/.curry"
   removePathForcibly "test/pass/.curry"
   removePathForcibly "test/warning/.curry"
-  return [failingTests, passingTests, warningTests]
+  return [floatingLiteralTest, failingTests, passingTests, warningTests]
+
+floatingLiteralTest :: Test
+floatingLiteralTest = Test test
+  where
+    test = TestInstance
+      { run = return $ Finished $ if all convertsCorrectly literals
+          then Pass
+          else Fail "Floating-point literal conversion is not correctly rounded."
+      , name = "Floating-point literal conversion"
+      , tags = []
+      , options = []
+      , setOption = \_ _ -> Right test
+      }
+    convertsCorrectly source =
+      case fst $ runCYM (lexSource "FloatLit.curry" source) of
+        Right ((_, Token FloatTok FloatAttributes { fval = value }):_) ->
+          value == (read source :: Double)
+        _ -> False
+    literals =
+      [ "1.2345678901234567e200"
+      , "2.2250738585072014e-308"
+      , "5.0e-324"
+      , "1.7976931348623157e308"
+      , "123456789.123456789"
+      , "1e1000000000"
+      , "1e-1000000000"
+      ]
 
 runSecure :: CYIO a -> IO (Either [Message] a, [Message])
 runSecure act = runCYIO act `E.catch` handler
