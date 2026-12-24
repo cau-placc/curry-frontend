@@ -31,3 +31,13 @@ jobs:
 
       - name: Build and test
         run: make build-and-test STACKROOT=$STACKROOT
+
+      - name: Package Linux executable
+        run: tar -czf curry-frontend-linux-x86_64.tar.gz -C bin curry-frontend
+
+      - name: Upload Linux executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: curry-frontend-linux-x86_64
+          path: curry-frontend-linux-x86_64.tar.gz
+          if-no-files-found: error
